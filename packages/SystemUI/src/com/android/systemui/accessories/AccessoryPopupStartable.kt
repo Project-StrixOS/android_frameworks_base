@@ -31,7 +31,7 @@ import strixos.accessories.IAccessory
 import strixos.accessories.IAccessoryCallback
 import strixos.accessories.IAccessoryPairingCallback
 import strixos.accessories.PairingStatus
-import lineageos.app.LineageContextConstants
+import strixos.app.LineageContextConstants
 
 /**
  * Shows a popup when a Lineage accessory gets connected, starts charging or runs low, and lets the
