@@ -1,34 +1,18 @@
-/*
- * Copyright (C) 2026 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 package com.android.packageinstaller;
 
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.style.StyleSpan;
+import android.text.style.ForegroundColorSpan;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -36,14 +20,12 @@ import androidx.annotation.StringRes;
 import java.text.DateFormat;
 import java.util.Date;
 
-/**
- * Builds the block of package details that is displayed underneath the question of the install
- * and the uninstall confirmation dialogs.
- *
- * <p>Only strings from the default (English) and the zh-rCN resources are used, every other
- * locale falls back to English.
- */
 public final class InstallDetailsUtil {
+
+    @ColorInt
+    private static final int COLOR_HIGHER = 0xFF2E7D32; // 绿色
+    @ColorInt
+    private static final int COLOR_LOWER = 0xFFC62828;  // 红色
 
     private InstallDetailsUtil() {
     }
@@ -65,7 +47,6 @@ public final class InstallDetailsUtil {
             @Nullable PackageInfo installedPackageInfo,
             @NonNull UserHandle user) {
         final SpannableStringBuilder sb = new SpannableStringBuilder();
-        appendHeader(sb, context);
         appendLine(sb, context, R.string.install_details_user, getUserLabel(context, user));
 
         if (newPackageInfo == null) {
@@ -76,11 +57,20 @@ public final class InstallDetailsUtil {
 
         if (installedPackageInfo != null) {
             appendLine(sb, context, R.string.install_details_installed_version, formatVersion(installedPackageInfo));
-            appendLine(sb, context, R.string.install_details_new_version, formatVersion(newPackageInfo));
-            appendLine(sb, context, R.string.install_details_target_sdk,
-                    arrow(formatTargetSdk(installedPackageInfo), formatTargetSdk(newPackageInfo)));
-            appendLine(sb, context, R.string.install_details_min_sdk,
-                    arrow(formatMinSdk(installedPackageInfo), formatMinSdk(newPackageInfo)));
+            appendColoredLine(sb, context, R.string.install_details_new_version,
+                    formatVersion(newPackageInfo),
+                    compareVersionCode(installedPackageInfo, newPackageInfo));
+
+            final ApplicationInfo oldApp = installedPackageInfo.applicationInfo;
+            final ApplicationInfo newApp = newPackageInfo.applicationInfo;
+
+            appendColoredLine(sb, context, R.string.install_details_target_sdk,
+                    arrow(formatTargetSdk(installedPackageInfo), formatTargetSdk(newPackageInfo)),
+                    compareSdk(oldApp != null ? oldApp.targetSdkVersion : 0, newApp != null ? newApp.targetSdkVersion : 0));
+
+            appendColoredLine(sb, context, R.string.install_details_min_sdk,
+                    arrow(formatMinSdk(installedPackageInfo), formatMinSdk(newPackageInfo)),
+                    compareSdk(oldApp != null ? oldApp.minSdkVersion : 0,  newApp != null ? newApp.minSdkVersion : 0));
         } else {
             appendLine(sb, context, R.string.install_details_version, formatVersion(newPackageInfo));
             appendLine(sb, context, R.string.install_details_target_sdk, formatTargetSdk(newPackageInfo));
@@ -104,7 +94,6 @@ public final class InstallDetailsUtil {
             @NonNull PackageInfo packageInfo,
             @NonNull UserHandle user) {
         final SpannableStringBuilder sb = new SpannableStringBuilder();
-        appendHeader(sb, context);
         appendLine(sb, context, R.string.install_details_user, getUserLabel(context, user));
         appendLine(sb, context, R.string.install_details_package, packageInfo.packageName);
         appendLine(sb, context, R.string.install_details_version, formatVersion(packageInfo));
@@ -127,8 +116,7 @@ public final class InstallDetailsUtil {
                             PackageManager.MATCH_UNINSTALLED_PACKAGES
                                     | PackageManager.MATCH_ARCHIVED_PACKAGES));
             final ApplicationInfo appInfo = info.applicationInfo;
-            if (appInfo != null && !appInfo.isArchived
-                    && (appInfo.flags & ApplicationInfo.FLAG_INSTALLED) == 0) {
+            if (appInfo != null && !appInfo.isArchived && (appInfo.flags & ApplicationInfo.FLAG_INSTALLED) == 0) {
                 return null;
             }
             return info;
@@ -142,23 +130,62 @@ public final class InstallDetailsUtil {
         appendLine(sb, context, R.string.install_details_uid, formatUid(packageInfo));
     }
 
-    private static void appendHeader(@NonNull SpannableStringBuilder sb,
-            @NonNull Context context) {
-        final int start = sb.length();
-        sb.append(context.getString(R.string.install_details_header));
-        sb.setSpan(new StyleSpan(Typeface.BOLD), start, sb.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    }
-
     private static void appendLine(@NonNull SpannableStringBuilder sb, @NonNull Context context,
             @StringRes int labelRes, @Nullable String value) {
+        appendColoredLine(sb, context, labelRes, value, 0);
+    }
+
+    /**
+     * Appends {@code "Label: Value"} and colors only {@code Value} when {@code comparison != 0}.
+     *
+     * @param comparison {@code > 0} if new value is greater, {@code < 0} if smaller,
+     *                   {@code 0} if equal or incomparable
+     */
+    private static void appendColoredLine(@NonNull SpannableStringBuilder sb,
+            @NonNull Context context, @StringRes int labelRes, @Nullable String value,
+            int comparison) {
         if (TextUtils.isEmpty(value)) {
             return;
         }
         if (sb.length() > 0) {
             sb.append("\n");
         }
-        sb.append(context.getString(labelRes)).append(": ").append(value);
+        sb.append(context.getString(labelRes)).append(": ");
+
+        final int valueStart = sb.length();
+        sb.append(value);
+        final int valueEnd = sb.length();
+
+        if (comparison > 0) {
+            sb.setSpan(new ForegroundColorSpan(COLOR_HIGHER), valueStart, valueEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        } else if (comparison < 0) {
+            sb.setSpan(new ForegroundColorSpan(COLOR_LOWER), valueStart, valueEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+
+    /**
+     * Compares version codes of {@code oldInfo} and {@code newInfo}.
+     * Returns {@code > 0} when new > old, {@code < 0} when new < old, or {@code 0} if equal/unknown.
+     */
+    private static int compareVersionCode(@NonNull PackageInfo oldInfo,
+            @NonNull PackageInfo newInfo) {
+        final long oldCode = oldInfo.getLongVersionCode();
+        final long newCode = newInfo.getLongVersionCode();
+        if (oldCode <= 0 || newCode <= 0) {
+            return 0;
+        }
+        return Long.compare(newCode, oldCode);
+    }
+
+    /**
+     * Compares SDK levels of old and new packages.
+     * Returns {@code > 0} when new > old, {@code < 0} when new < old, or {@code 0} if equal/unknown.
+     */
+    private static int compareSdk(int oldSdk, int newSdk) {
+        if (oldSdk <= 0 || newSdk <= 0) {
+            return 0;
+        }
+        return Integer.compare(newSdk, oldSdk);
     }
 
     /** {@code "1.2.3 (10203)"} */
@@ -219,8 +246,7 @@ public final class InstallDetailsUtil {
         if (timeMillis <= 0) {
             return null;
         }
-        return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                .format(new Date(timeMillis));
+        return DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(timeMillis));
     }
 
     /** {@code "Owner (0)"}, falling back to the user id when the name is not available. */
@@ -229,8 +255,7 @@ public final class InstallDetailsUtil {
         final UserHandle targetUser = user != null ? user : Process.myUserHandle();
         String name = null;
         try {
-            final UserManager userManager = context.createContextAsUser(targetUser, 0)
-                    .getSystemService(UserManager.class);
+            final UserManager userManager = context.createContextAsUser(targetUser, 0).getSystemService(UserManager.class);
             if (userManager != null) {
                 name = userManager.getUserName();
             }

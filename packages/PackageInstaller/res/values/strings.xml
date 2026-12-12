@@ -364,9 +364,6 @@
     <!-- Dialog action to close a dialog. [CHAR LIMIT=30] -->
     <string name="close">Close</string>
 
-    <!-- Header of the package details block that is shown underneath the question of the
-         install and uninstall confirmation dialogs. [CHAR LIMIT=40] -->
-    <string name="install_details_header">Package details</string>
     <!-- Label for the user the package is installed for or removed from. [CHAR LIMIT=40] -->
     <string name="install_details_user">User</string>
     <!-- Label for the package name. [CHAR LIMIT=40] -->

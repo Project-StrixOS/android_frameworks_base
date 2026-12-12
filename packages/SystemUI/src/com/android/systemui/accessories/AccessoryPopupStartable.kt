@@ -20,17 +20,17 @@ import com.android.systemui.statusbar.policy.BluetoothController
 import java.text.NumberFormat
 import java.util.concurrent.Executor
 import javax.inject.Inject
-import lineageos.accessories.AccessoriesInterface
-import lineageos.accessories.AccessoryInfo
-import lineageos.accessories.AccessoryStatus
-import lineageos.accessories.AccessoryType
-import lineageos.accessories.BatteryInfo
-import lineageos.accessories.BatteryStatus
-import lineageos.accessories.IAccessoriesCallback
-import lineageos.accessories.IAccessory
-import lineageos.accessories.IAccessoryCallback
-import lineageos.accessories.IAccessoryPairingCallback
-import lineageos.accessories.PairingStatus
+import strixos.accessories.AccessoriesInterface
+import strixos.accessories.AccessoryInfo
+import strixos.accessories.AccessoryStatus
+import strixos.accessories.AccessoryType
+import strixos.accessories.BatteryInfo
+import strixos.accessories.BatteryStatus
+import strixos.accessories.IAccessoriesCallback
+import strixos.accessories.IAccessory
+import strixos.accessories.IAccessoryCallback
+import strixos.accessories.IAccessoryPairingCallback
+import strixos.accessories.PairingStatus
 import lineageos.app.LineageContextConstants
 
 /**
